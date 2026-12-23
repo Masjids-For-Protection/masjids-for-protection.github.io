@@ -98,17 +98,19 @@ footer p+p{margin-top:.9rem}
   <p class="note"><strong>These jobs are in California only.</strong> Only licensed and certified applicants will be accepted. <strong>21+ for armed.</strong></p>
   <p class="note"><span class="must">*</span> Necessary</p>
  <form id="f">
+  <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px">
   <label>Full name <span class="must" aria-hidden="true">*</span><input name="name" autocomplete="name" required></label>
   <label>Phone <span class="must" aria-hidden="true">*</span><input name="phone" type="tel" autocomplete="tel" required></label>
+  <label>Email <span class="must" aria-hidden="true">*</span><input name="email" type="email" autocomplete="email" required></label>
   <label>City <span class="must" aria-hidden="true">*</span><input name="city" autocomplete="address-level2" required></label>
-  <label>Post <span class="must" aria-hidden="true">*</span><select name="post"><option value="Armed guard">Armed guard (21+)</option><option>Unarmed guard</option><option>Either one</option></select></label>
+  <label class="full">Post <span class="must" aria-hidden="true">*</span><select name="post"><option value="Armed guard">Armed guard (21+)</option><option>Unarmed guard</option><option>Either one</option></select></label>
   <label>Active California guard card? (necessary) <span class="must" aria-hidden="true">*</span><select name="card" required><option value="">Choose one</option><option>Yes</option><option>No</option></select></label>
   <label>Active BSIS firearms permit? <span class="must" aria-hidden="true">*</span><select name="permit" required><option value="">Choose one</option><option>Yes</option><option>No</option></select></label>
   <label class="full">Guard training certificates? <span class="must" aria-hidden="true">*</span><select name="certs" required><option value="">Choose one</option><option>Yes</option><option>No</option></select></label>
   <p class="full note" id="stop" role="alert" hidden></p>
   <label class="full">Experience and the days you can work<textarea name="about" rows="3"></textarea></label>
-  <div class="full"><button class="btn">Open email with my answers</button></div>
-  <p class="full note" id="done" role="status" hidden>Your email app should be open. Press send there to finish. If nothing opened, email your answers to <span id="addr"></span>.</p>
+  <div class="full"><button class="btn">Submit application</button></div>
+  <p class="full note" id="done" role="status" hidden></p>
  </form>
  </div>
 </div></header>
@@ -138,33 +140,35 @@ footer p+p{margin-top:.9rem}
 </main>
 
 <footer><div class="wrap">
- <p>Masjids for Protection is a recruiting effort. The guards are hired and employed by a California security company, and your application goes to them. We'll tell you the company's name when we contact you, or you can email and ask.</p>
+ <p>Masjids for Protection is a recruiting effort. The guards are hired and employed by a California security company, and your application goes to them. We'll tell you the company's name when we contact you, or you can reply to your confirmation email and ask.</p>
  <p>This is an equal opportunity employer. Every qualified applicant is considered without regard to religion, race, color, national origin, sex, age, disability, veteran status or any other protected characteristic.</p>
 </div></footer>
 
 <script>
-// Where applications go. Change this one line when the new Gmail is ready.
-const APPLY_EMAIL = "";
-if (!APPLY_EMAIL) {
-  const b = document.querySelector("#f button");
-  b.disabled = true; b.textContent = "Applications open soon";
-}
-document.getElementById("addr").textContent = APPLY_EMAIL;
-document.getElementById("f").addEventListener("submit", e => {
+// The Google Sheet's web app link. Applications stay closed while this is blank.
+const SHEET_URL = "https://script.google.com/macros/s/AKfycbybcbfORLM6dN-TsibLN_jzFaJ5h9huwzX2UXpOi3soUi1kDVKpTBDV8iunvlrB_4k/exec";
+const f = document.getElementById("f"), btn = f.querySelector("button"), stop = document.getElementById("stop"), done = document.getElementById("done");
+if (!SHEET_URL) { btn.disabled = true; btn.textContent = "Applications open soon"; }
+f.addEventListener("submit", async e => {
   e.preventDefault();
-  const d = new FormData(e.target);
-  const stop = document.getElementById("stop");
-  const why = d.get("card") === "No" ? "You need an active California guard card to apply. Come back once yours is active."
-    : d.get("certs") === "No" ? "You need your guard training certificates to apply. Come back once you have them."
-    : d.get("post") === "Armed guard" && d.get("permit") === "No" ? "Armed posts need an active BSIS firearms permit. To apply without one, change the post to Unarmed guard."
+  const d = Object.fromEntries(new FormData(f));
+  const say = t => { stop.textContent = t; stop.hidden = !t; };
+  done.hidden = true;
+  const why = d.card === "No" ? "You need an active California guard card to apply. Come back once yours is active."
+    : d.certs === "No" ? "You need your guard training certificates to apply. Come back once you have them."
+    : d.post === "Armed guard" && d.permit === "No" ? "Armed posts need an active BSIS firearms permit. To apply without one, change the post to Unarmed guard."
     : "";
-  stop.textContent = why; stop.hidden = !why;
-  document.getElementById("done").hidden = true;
-  if (why) return;
-  const body = [["Name","name"],["Phone","phone"],["City","city"],["Post","post"],["Guard card","card"],["Firearms permit","permit"],["Training certificates","certs"],["Experience and availability","about"]]
-    .map(([l,k]) => l + ": " + d.get(k)).join("\r\n");
-  document.getElementById("done").hidden = false;
-  location.href = "mailto:" + APPLY_EMAIL + "?subject=" + encodeURIComponent("Guard application: " + d.get("name")) + "&body=" + encodeURIComponent(body);
+  say(why);
+  if (why || !SHEET_URL) return;
+  btn.disabled = true; btn.textContent = "Submitting";
+  try {
+    const res = await fetch(SHEET_URL, { method: "POST", body: JSON.stringify(d) });
+    if (!(await res.json()).ok) throw 0;
+    f.reset();
+    done.textContent = "We got your application. Check your email for a confirmation.";
+    done.hidden = false;
+  } catch { say("Your application didn't go through. Check your answers and connection, then submit again."); }
+  btn.disabled = false; btn.textContent = "Submit application";
 });
 </script>
 </body>
